@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 function SortArrow({ direction }) {
   return (
     <svg
@@ -33,88 +31,63 @@ export function SortableTable({
   sortDir,
   onSort,
   emptyMessage = 'No matching records found.',
-  rowKey = (row) => row.id,
 }) {
-  const [announcement, setAnnouncement] = useState('');
-
-  useEffect(() => {
-    const activeCol = columns.find((c) => c.key === sortBy);
-    if (!activeCol) return;
-    const directionWord = sortDir === 'desc' ? 'descending' : 'ascending';
-    setAnnouncement(`Sorted by ${activeCol.label}, ${directionWord}, ${rows.length} rows`);
-  }, [sortBy, sortDir, rows.length, columns]);
-
-  function handleSortClick(col) {
-    const nextDir = sortBy === col.key && sortDir === 'asc' ? 'desc' : 'asc';
-    onSort(col.key, nextDir);
-  }
-
   const captionId = `${id}-caption`;
 
   return (
-    <>
-      <div
-        tabIndex={0}
-        role="region"
-        aria-labelledby={captionId}
-        className="table-wrapper"
-      >
-        <table className="data-table">
-          <caption id={captionId}>{caption}</caption>
-          <thead>
-            <tr>
-              {columns.map((col) => {
-                const isActive = sortBy === col.key;
-                const ariaSort = isActive
-                  ? sortDir === 'desc'
-                    ? 'descending'
-                    : 'ascending'
-                  : undefined;
+    <div tabIndex={0} role="region" aria-labelledby={captionId} className="table-wrapper">
+      <table className="data-table">
+        <caption id={captionId}>{caption}</caption>
+        <thead>
+          <tr>
+            {columns.map((col) => {
+              const isActive = sortBy === col.key;
+              const ariaSort = isActive
+                ? sortDir === 'desc'
+                  ? 'descending'
+                  : 'ascending'
+                : undefined;
 
-                return (
-                  <th key={col.key} scope="col" aria-sort={ariaSort}>
-                    {col.sortable ? (
-                      <button
-                        type="button"
-                        className="sort-btn"
-                        aria-description="Sortable"
-                        onClick={() => handleSortClick(col)}
-                      >
-                        <span>{col.label}</span>
-                        <SortArrow direction={isActive ? sortDir : null} />
-                      </button>
-                    ) : (
-                      col.label
-                    )}
-                  </th>
-                );
-              })}
+              return (
+                <th key={col.key} scope="col" aria-sort={ariaSort}>
+                  {col.sortable ? (
+                    <button
+                      type="button"
+                      className="sort-btn"
+                      aria-description="Sortable"
+                      onClick={() => onSort(col.key, isActive && sortDir === 'asc' ? 'desc' : 'asc')}
+                    >
+                      <span>{col.label}</span>
+                      <SortArrow direction={isActive ? sortDir : null} />
+                    </button>
+                  ) : (
+                    col.label
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={columns.length} className="empty-state">
+                {emptyMessage}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="empty-state">
-                  {emptyMessage}
-                </td>
+          ) : (
+            rows.map((row) => (
+              <tr key={row.id}>
+                {columns.map((col) => (
+                  <td key={col.key} className={col.cellClassName}>
+                    {col.render ? col.render(row) : row[col.key]}
+                  </td>
+                ))}
               </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={rowKey(row)}>
-                  {columns.map((col) => (
-                    <td key={col.key} className={col.cellClassName}>
-                      {col.render ? col.render(row) : row[col.key]}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div role="status" className="visually-hidden">
-        {announcement}
-      </div>
-    </>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
   );
 }

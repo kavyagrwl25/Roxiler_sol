@@ -14,28 +14,15 @@ export function ModalDialog({ open, onClose, title, titleId, children }) {
     }
   }, [open]);
 
-  function handleBackdropPointer(event) {
-    const dialog = dialogRef.current;
-    if (!dialog || event.target !== dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    const clickedOutside =
-      event.clientX < rect.left ||
-      event.clientX > rect.right ||
-      event.clientY < rect.top ||
-      event.clientY > rect.bottom;
-
-    if (clickedOutside) {
-      onClose();
-    }
-  }
-
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       closedby="any"
       onClose={onClose}
-      onClick={handleBackdropPointer}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
     >
       <div className="dialog-body">
         <div className="dialog-header">

@@ -15,8 +15,8 @@ export function normalizeEmail(value) {
 export function validateName(value, label = 'Name') {
   const name = normalizeText(value);
   if (!name) return `${label} is required.`;
-  if (name.length < 20 || name.length > 60) {
-    return `${label} must be between 20 and 60 characters.`;
+  if (name.length < 2 || name.length > 40) {
+    return `${label} must be between 2 and 40 characters.`;
   }
   return null;
 }
@@ -40,7 +40,7 @@ export function validateAddress(value) {
 }
 
 export function validatePassword(value, label = 'Password') {
-  if (typeof value !== 'string' || value.length === 0) {
+  if (typeof value !== 'string' || !value) {
     return `${label} is required.`;
   }
   if (value.length < 8 || value.length > 16) {
@@ -56,8 +56,8 @@ export function validatePassword(value, label = 'Password') {
 }
 
 export function validateRating(value) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric < 1 || numeric > 5) {
+  const rating = Number(value);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     return 'Rating must be a whole number between 1 and 5.';
   }
   return null;

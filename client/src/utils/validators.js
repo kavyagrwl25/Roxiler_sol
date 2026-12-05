@@ -5,8 +5,8 @@ const SPECIAL_CHAR_REGEX = /[^A-Za-z0-9\s]/;
 export function validateName(value, label = 'Name') {
   const text = (value || '').trim();
   if (!text) return `${label} is required.`;
-  if (text.length < 20 || text.length > 60) {
-    return `${label} must be between 20 and 60 characters (currently ${text.length}).`;
+  if (text.length < 2 || text.length > 40) {
+    return `${label} must be between 2 and 40 characters (currently ${text.length}).`;
   }
   return '';
 }

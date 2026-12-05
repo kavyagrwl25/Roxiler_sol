@@ -14,12 +14,7 @@ export function SignupPage() {
   const { user, signup } = useAuth();
   const navigate = useNavigate();
 
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    address: '',
-    password: '',
-  });
+  const [form, setForm] = useState({ name: '', email: '', address: '', password: '' });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,44 +27,37 @@ export function SignupPage() {
     return <Navigate to={getHomePathForRole(user.role)} replace />;
   }
 
+  const validators = {
+    name: validateName,
+    email: validateEmail,
+    address: validateAddress,
+    password: validatePassword,
+  };
+
   function updateField(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: '' }));
-    }
-  }
-
-  function validateSingle(field) {
-    if (field === 'name') return validateName(form.name);
-    if (field === 'email') return validateEmail(form.email);
-    if (field === 'address') return validateAddress(form.address);
-    if (field === 'password') return validatePassword(form.password);
-    return '';
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
   }
 
   function handleBlur(field) {
-    if (!form[field]) return;
-    setErrors((prev) => ({ ...prev, [field]: validateSingle(field) }));
+    if (form[field]) {
+      setErrors((prev) => ({ ...prev, [field]: validators[field](form[field]) }));
+    }
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setServerError('');
 
-    const nextErrors = {
-      name: validateName(form.name),
-      email: validateEmail(form.email),
-      address: validateAddress(form.address),
-      password: validatePassword(form.password),
-    };
+    const nextErrors = {};
+    for (const field of ['name', 'email', 'address', 'password']) {
+      const msg = validators[field](form[field]);
+      if (msg) nextErrors[field] = msg;
+    }
 
-    const filteredErrors = Object.fromEntries(
-      Object.entries(nextErrors).filter(([, msg]) => Boolean(msg))
-    );
-
-    if (Object.keys(filteredErrors).length > 0) {
-      setErrors(filteredErrors);
-      const firstKey = ['name', 'email', 'address', 'password'].find((k) => filteredErrors[k]);
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const firstKey = ['name', 'email', 'address', 'password'].find((k) => nextErrors[k]);
       document.getElementById(`signup-${firstKey}`)?.focus();
       return;
     }
@@ -107,14 +95,14 @@ export function SignupPage() {
             <FormField
               id="signup-name"
               label="Full Name"
-              hint={`Must be 20–60 characters (${form.name.trim().length}/60).`}
+              hint={`Must be 2–40 characters (${form.name.trim().length}/40).`}
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
               onBlur={() => handleBlur('name')}
               error={errors.name}
               autoComplete="name"
-              minLength={20}
-              maxLength={60}
+              minLength={2}
+              maxLength={40}
               required
             />
 

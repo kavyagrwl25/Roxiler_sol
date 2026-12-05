@@ -28,13 +28,17 @@ const STORE_SORT_COLUMNS = {
   createdAt: 's.created_at',
 };
 
-function getSortClause(sortMap, sortBy, sortDir, defaultKey = 'name') {
-  const column = sortMap[sortBy] || sortMap[defaultKey];
-  const direction = sortDir === 'desc' ? 'DESC' : 'ASC';
-  return `${column} ${direction}, id ASC`;
+function addLikeFilters(filters, params, conditions) {
+  for (const [column, value] of filters) {
+    const clean = normalizeText(value);
+    if (clean) {
+      params.push(`%${clean}%`);
+      conditions.push(`${column} ILIKE $${params.length}`);
+    }
+  }
 }
 
-export async function getDashboardStats(req, res, next) {
+export async function getDashboardStats(_req, res, next) {
   try {
     const { rows } = await query(`
       SELECT
@@ -57,31 +61,25 @@ export async function getDashboardStats(req, res, next) {
 export async function listUsers(req, res, next) {
   try {
     const { name, email, address, role, sortBy = 'name', sortDir = 'asc' } = req.query;
-
     const conditions = [];
     const params = [];
 
-    if (normalizeText(name)) {
-      params.push(`%${normalizeText(name)}%`);
-      conditions.push(`u.name ILIKE $${params.length}`);
-    }
-
-    if (normalizeText(email)) {
-      params.push(`%${normalizeText(email)}%`);
-      conditions.push(`u.email ILIKE $${params.length}`);
-    }
-
-    if (normalizeText(address)) {
-      params.push(`%${normalizeText(address)}%`);
-      conditions.push(`u.address ILIKE $${params.length}`);
-    }
+    addLikeFilters(
+      [
+        ['u.name', name],
+        ['u.email', email],
+        ['u.address', address],
+      ],
+      params,
+      conditions
+    );
 
     if (role && ALLOWED_ROLES.includes(role)) {
       params.push(role);
       conditions.push(`u.role = $${params.length}`);
     }
 
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const orderColumn = USER_SORT_COLUMNS[sortBy] || USER_SORT_COLUMNS.name;
     const orderDirection = sortDir === 'desc' ? 'DESC' : 'ASC';
 
@@ -129,12 +127,9 @@ export async function getUserById(req, res, next) {
     }
 
     const { rows } = await query(
-      `SELECT id, name, email, address, role, created_at
-       FROM users
-       WHERE id = $1`,
+      'SELECT id, name, email, address, role, created_at FROM users WHERE id = $1',
       [userId]
     );
-
     if (rows.length === 0) {
       return res.status(404).json({ message: 'User not found.' });
     }
@@ -152,6 +147,7 @@ export async function getUserById(req, res, next) {
            s.email,
            s.address,
            ROUND(AVG(r.rating), 2) AS average_rating,
+           COALESCE(SUM(r.rating), 0) AS rating_sum,
            COUNT(r.id) AS rating_count
          FROM stores s
          LEFT JOIN ratings r ON r.store_id = s.id
@@ -161,25 +157,24 @@ export async function getUserById(req, res, next) {
         [userId]
       );
 
-      stores = storeResult.rows.map((s) => ({
-        id: s.id,
-        name: s.name,
-        email: s.email,
-        address: s.address,
-        averageRating: s.average_rating !== null ? Number(s.average_rating) : null,
-        ratingCount: Number(s.rating_count),
-      }));
+      let sum = 0;
+      let count = 0;
+      stores = storeResult.rows.map((s) => {
+        const ratingCount = Number(s.rating_count);
+        sum += Number(s.rating_sum);
+        count += ratingCount;
+        return {
+          id: s.id,
+          name: s.name,
+          email: s.email,
+          address: s.address,
+          averageRating: s.average_rating !== null ? Number(s.average_rating) : null,
+          ratingCount,
+        };
+      });
 
-      const aggResult = await query(
-        `SELECT ROUND(AVG(r.rating), 2) AS average_rating, COUNT(r.id) AS rating_count
-         FROM stores s
-         JOIN ratings r ON r.store_id = s.id
-         WHERE s.owner_id = $1`,
-        [userId]
-      );
-
-      rating = aggResult.rows[0].average_rating !== null ? Number(aggResult.rows[0].average_rating) : null;
-      totalRatings = Number(aggResult.rows[0].rating_count);
+      totalRatings = count;
+      rating = count > 0 ? Number((sum / count).toFixed(2)) : null;
     }
 
     return res.json({
@@ -249,26 +244,20 @@ export async function createUser(req, res, next) {
 export async function listStores(req, res, next) {
   try {
     const { name, email, address, sortBy = 'name', sortDir = 'asc' } = req.query;
-
     const conditions = [];
     const params = [];
 
-    if (normalizeText(name)) {
-      params.push(`%${normalizeText(name)}%`);
-      conditions.push(`s.name ILIKE $${params.length}`);
-    }
+    addLikeFilters(
+      [
+        ['s.name', name],
+        ['s.email', email],
+        ['s.address', address],
+      ],
+      params,
+      conditions
+    );
 
-    if (normalizeText(email)) {
-      params.push(`%${normalizeText(email)}%`);
-      conditions.push(`s.email ILIKE $${params.length}`);
-    }
-
-    if (normalizeText(address)) {
-      params.push(`%${normalizeText(address)}%`);
-      conditions.push(`s.address ILIKE $${params.length}`);
-    }
-
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const orderColumn = STORE_SORT_COLUMNS[sortBy] || STORE_SORT_COLUMNS.name;
     const orderDirection = sortDir === 'desc' ? 'DESC' : 'ASC';
 
@@ -358,45 +347,40 @@ export async function createStore(req, res, next) {
       if (createOwnerLogin) {
         const existingUser = await txQuery('SELECT id FROM users WHERE email = $1', [cleanEmail]);
         if (existingUser.rows.length > 0) {
-          const conflictError = new Error('A user account with this email already exists.');
-          conflictError.status = 409;
-          throw conflictError;
+          const conflictErr = new Error('A user account with this email already exists.');
+          conflictErr.status = 409;
+          throw conflictErr;
         }
-        const passwordHash = await bcrypt.hash(ownerPassword, 10);
-        const ownerResult = await txQuery(
+
+        const hash = await bcrypt.hash(ownerPassword, 10);
+        const ownerRes = await txQuery(
           `INSERT INTO users (name, email, password_hash, address, role)
            VALUES ($1, $2, $3, $4, 'store_owner')
            RETURNING id`,
-          [cleanName, cleanEmail, passwordHash, cleanAddress]
+          [cleanName, cleanEmail, hash, cleanAddress]
         );
-        resolvedOwnerId = ownerResult.rows[0].id;
+        resolvedOwnerId = ownerRes.rows[0].id;
       } else if (ownerId !== null && ownerId !== '' && ownerId !== undefined) {
-        const parsedOwnerId = Number(ownerId);
-        if (!Number.isInteger(parsedOwnerId) || parsedOwnerId <= 0) {
-          const invalidErr = new Error('Selected store owner is invalid.');
-          invalidErr.status = 400;
-          throw invalidErr;
+        const parsedId = Number(ownerId);
+        const ownerRes = Number.isInteger(parsedId) && parsedId > 0
+          ? await txQuery('SELECT id, role FROM users WHERE id = $1', [parsedId])
+          : { rows: [] };
+
+        if (ownerRes.rows.length === 0 || ownerRes.rows[0].role !== 'store_owner') {
+          const badOwnerErr = new Error('Selected user must exist and have the Store Owner role.');
+          badOwnerErr.status = 400;
+          throw badOwnerErr;
         }
-        const ownerCheck = await txQuery(
-          'SELECT id, role FROM users WHERE id = $1',
-          [parsedOwnerId]
-        );
-        if (ownerCheck.rows.length === 0 || ownerCheck.rows[0].role !== 'store_owner') {
-          const invalidErr = new Error('Selected user must exist and have the Store Owner role.');
-          invalidErr.status = 400;
-          throw invalidErr;
-        }
-        resolvedOwnerId = parsedOwnerId;
+        resolvedOwnerId = parsedId;
       }
 
-      const storeResult = await txQuery(
+      const storeRes = await txQuery(
         `INSERT INTO stores (name, email, address, owner_id)
          VALUES ($1, $2, $3, $4)
          RETURNING id, name, email, address, owner_id, created_at`,
         [cleanName, cleanEmail, cleanAddress, resolvedOwnerId]
       );
-
-      return storeResult.rows[0];
+      return storeRes.rows[0];
     });
 
     return res.status(201).json({

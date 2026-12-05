@@ -14,20 +14,15 @@ import {
 } from '../utils/validators.js';
 
 function AddUserModal({ open, onClose, onCreated }) {
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    address: '',
-    password: '',
-    role: 'user',
-  });
+  const initialForm = { name: '', email: '', address: '', password: '', role: 'user' };
+  const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm({ name: '', email: '', address: '', password: '', role: 'user' });
+      setForm(initialForm);
       setErrors({});
       setServerError('');
     }
@@ -82,16 +77,15 @@ function AddUserModal({ open, onClose, onCreated }) {
         <FormField
           id="add-user-name"
           label="Full Name"
-          hint={`20–60 characters (${form.name.trim().length}/60).`}
+          hint={`2–40 characters (${form.name.trim().length}/40).`}
           value={form.name}
           onChange={(e) => updateField('name', e.target.value)}
           onBlur={() => form.name && setErrors((p) => ({ ...p, name: validateName(form.name) }))}
           error={errors.name}
-          minLength={20}
-          maxLength={60}
+          minLength={2}
+          maxLength={40}
           required
         />
-
         <FormField
           id="add-user-email"
           label="Email Address"
@@ -103,7 +97,6 @@ function AddUserModal({ open, onClose, onCreated }) {
           error={errors.email}
           required
         />
-
         <FormField
           id="add-user-address"
           label="Address"
@@ -118,7 +111,6 @@ function AddUserModal({ open, onClose, onCreated }) {
           maxLength={400}
           required
         />
-
         <FormField
           id="add-user-password"
           label="Password"
@@ -134,7 +126,6 @@ function AddUserModal({ open, onClose, onCreated }) {
           maxLength={16}
           required
         />
-
         <FormField
           id="add-user-role"
           label="Role"
@@ -163,28 +154,22 @@ function AddUserModal({ open, onClose, onCreated }) {
 }
 
 function AddStoreModal({ open, onClose, onCreated, storeOwners }) {
-  const [form, setForm] = useState({
+  const initialForm = {
     name: '',
     email: '',
     address: '',
     ownerMode: 'create',
     ownerId: '',
     ownerPassword: '',
-  });
+  };
+  const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm({
-        name: '',
-        email: '',
-        address: '',
-        ownerMode: 'create',
-        ownerId: '',
-        ownerPassword: '',
-      });
+      setForm(initialForm);
       setErrors({});
       setServerError('');
     }
@@ -204,13 +189,11 @@ function AddStoreModal({ open, onClose, onCreated, storeOwners }) {
       email: validateEmail(form.email),
       address: validateAddress(form.address),
     };
-
     if (form.ownerMode === 'create') {
       nextErrors.ownerPassword = validatePassword(form.ownerPassword, 'Owner password');
     }
 
     const filtered = Object.fromEntries(Object.entries(nextErrors).filter(([, v]) => Boolean(v)));
-
     if (Object.keys(filtered).length > 0) {
       setErrors(filtered);
       const firstKey = ['name', 'email', 'address', 'ownerPassword'].find((k) => filtered[k]);
@@ -253,18 +236,17 @@ function AddStoreModal({ open, onClose, onCreated, storeOwners }) {
         <FormField
           id="add-store-name"
           label="Store Name"
-          hint={`20–60 characters (${form.name.trim().length}/60).`}
+          hint={`2–40 characters (${form.name.trim().length}/40).`}
           value={form.name}
           onChange={(e) => updateField('name', e.target.value)}
           onBlur={() =>
             form.name && setErrors((p) => ({ ...p, name: validateName(form.name, 'Store name') }))
           }
           error={errors.name}
-          minLength={20}
-          maxLength={60}
+          minLength={2}
+          maxLength={40}
           required
         />
-
         <FormField
           id="add-store-email"
           label="Store Email"
@@ -276,7 +258,6 @@ function AddStoreModal({ open, onClose, onCreated, storeOwners }) {
           error={errors.email}
           required
         />
-
         <FormField
           id="add-store-address"
           label="Store Address"
@@ -291,7 +272,6 @@ function AddStoreModal({ open, onClose, onCreated, storeOwners }) {
           maxLength={400}
           required
         />
-
         <FormField
           id="add-store-ownerMode"
           label="Store Owner Account"
@@ -335,7 +315,7 @@ function AddStoreModal({ open, onClose, onCreated, storeOwners }) {
             value={form.ownerId}
             onChange={(e) => updateField('ownerId', e.target.value)}
             options={[
-              { value: '', label: '-- Choose a Store Owner --' },
+              { value: '', label: 'Choose a Store Owner' },
               ...storeOwners.map((owner) => ({
                 value: String(owner.id),
                 label: `${owner.name} (${owner.email})`,
@@ -426,7 +406,8 @@ function UserDetailsModal({ userId, onClose }) {
                   <dd>
                     {userDetail.stores.map((s) => (
                       <div key={s.id} style={{ marginTop: '0.25rem' }}>
-                        <strong>{s.name}</strong> — <RatingBadge value={s.averageRating} count={s.ratingCount} />
+                        <strong>{s.name}</strong> —{' '}
+                        <RatingBadge value={s.averageRating} count={s.ratingCount} />
                       </div>
                     ))}
                   </dd>
@@ -438,6 +419,14 @@ function UserDetailsModal({ userId, onClose }) {
       )}
     </ModalDialog>
   );
+}
+
+function buildQueryParams(filters, sort) {
+  const params = new URLSearchParams({ sortBy: sort.sortBy, sortDir: sort.sortDir });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value.trim()) params.set(key, value.trim());
+  }
+  return params.toString();
 }
 
 export function AdminDashboardPage() {
@@ -477,15 +466,7 @@ export function AdminDashboardPage() {
 
   const loadStores = useCallback(async () => {
     try {
-      const params = new URLSearchParams({
-        sortBy: storeSort.sortBy,
-        sortDir: storeSort.sortDir,
-      });
-      if (storeFilters.name.trim()) params.set('name', storeFilters.name.trim());
-      if (storeFilters.email.trim()) params.set('email', storeFilters.email.trim());
-      if (storeFilters.address.trim()) params.set('address', storeFilters.address.trim());
-
-      const data = await apiRequest(`/admin/stores?${params.toString()}`);
+      const data = await apiRequest(`/admin/stores?${buildQueryParams(storeFilters, storeSort)}`);
       setStores(data.stores);
     } catch (err) {
       setError(err.message);
@@ -494,16 +475,7 @@ export function AdminDashboardPage() {
 
   const loadUsers = useCallback(async () => {
     try {
-      const params = new URLSearchParams({
-        sortBy: userSort.sortBy,
-        sortDir: userSort.sortDir,
-      });
-      if (userFilters.name.trim()) params.set('name', userFilters.name.trim());
-      if (userFilters.email.trim()) params.set('email', userFilters.email.trim());
-      if (userFilters.address.trim()) params.set('address', userFilters.address.trim());
-      if (userFilters.role) params.set('role', userFilters.role);
-
-      const data = await apiRequest(`/admin/users?${params.toString()}`);
+      const data = await apiRequest(`/admin/users?${buildQueryParams(userFilters, userSort)}`);
       setUsers(data.users);
     } catch (err) {
       setError(err.message);
@@ -515,13 +487,13 @@ export function AdminDashboardPage() {
   }, [loadStatsAndOwners]);
 
   useEffect(() => {
-    const t = setTimeout(loadStores, 160);
-    return () => clearTimeout(t);
+    const timer = setTimeout(loadStores, 160);
+    return () => clearTimeout(timer);
   }, [loadStores]);
 
   useEffect(() => {
-    const t = setTimeout(loadUsers, 160);
-    return () => clearTimeout(t);
+    const timer = setTimeout(loadUsers, 160);
+    return () => clearTimeout(timer);
   }, [loadUsers]);
 
   function refreshAll() {
@@ -585,18 +557,10 @@ export function AdminDashboardPage() {
             </p>
           </div>
           <div className="header-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setAddUserOpen(true)}
-            >
+            <button type="button" className="btn btn-secondary" onClick={() => setAddUserOpen(true)}>
               + Add User
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setAddStoreOpen(true)}
-            >
+            <button type="button" className="btn btn-primary" onClick={() => setAddStoreOpen(true)}>
               + Add Store
             </button>
           </div>
@@ -655,13 +619,7 @@ export function AdminDashboardPage() {
           {activeTab === 'stores' && (
             <div id="panel-stores" role="tabpanel" aria-labelledby="tab-stores">
               <search>
-                <form
-                  className="filter-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    loadStores();
-                  }}
-                >
+                <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
                   <div className="filter-field">
                     <label htmlFor="admin-store-name">Filter by Name</label>
                     <input
@@ -669,13 +627,10 @@ export function AdminDashboardPage() {
                       type="search"
                       className="filter-input"
                       value={storeFilters.name}
-                      onChange={(e) =>
-                        setStoreFilters((p) => ({ ...p, name: e.target.value }))
-                      }
+                      onChange={(e) => setStoreFilters((p) => ({ ...p, name: e.target.value }))}
                       placeholder="Store name..."
                     />
                   </div>
-
                   <div className="filter-field">
                     <label htmlFor="admin-store-email">Filter by Email</label>
                     <input
@@ -683,13 +638,10 @@ export function AdminDashboardPage() {
                       type="search"
                       className="filter-input"
                       value={storeFilters.email}
-                      onChange={(e) =>
-                        setStoreFilters((p) => ({ ...p, email: e.target.value }))
-                      }
+                      onChange={(e) => setStoreFilters((p) => ({ ...p, email: e.target.value }))}
                       placeholder="Store email..."
                     />
                   </div>
-
                   <div className="filter-field">
                     <label htmlFor="admin-store-address">Filter by Address</label>
                     <input
@@ -697,13 +649,10 @@ export function AdminDashboardPage() {
                       type="search"
                       className="filter-input"
                       value={storeFilters.address}
-                      onChange={(e) =>
-                        setStoreFilters((p) => ({ ...p, address: e.target.value }))
-                      }
+                      onChange={(e) => setStoreFilters((p) => ({ ...p, address: e.target.value }))}
                       placeholder="Store address..."
                     />
                   </div>
-
                   <div className="filter-actions">
                     <button
                       type="button"
@@ -731,13 +680,7 @@ export function AdminDashboardPage() {
           {activeTab === 'users' && (
             <div id="panel-users" role="tabpanel" aria-labelledby="tab-users">
               <search>
-                <form
-                  className="filter-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    loadUsers();
-                  }}
-                >
+                <form className="filter-form" onSubmit={(e) => e.preventDefault()}>
                   <div className="filter-field">
                     <label htmlFor="admin-user-name">Filter by Name</label>
                     <input
@@ -745,13 +688,10 @@ export function AdminDashboardPage() {
                       type="search"
                       className="filter-input"
                       value={userFilters.name}
-                      onChange={(e) =>
-                        setUserFilters((p) => ({ ...p, name: e.target.value }))
-                      }
+                      onChange={(e) => setUserFilters((p) => ({ ...p, name: e.target.value }))}
                       placeholder="User name..."
                     />
                   </div>
-
                   <div className="filter-field">
                     <label htmlFor="admin-user-email">Filter by Email</label>
                     <input
@@ -759,13 +699,10 @@ export function AdminDashboardPage() {
                       type="search"
                       className="filter-input"
                       value={userFilters.email}
-                      onChange={(e) =>
-                        setUserFilters((p) => ({ ...p, email: e.target.value }))
-                      }
+                      onChange={(e) => setUserFilters((p) => ({ ...p, email: e.target.value }))}
                       placeholder="User email..."
                     />
                   </div>
-
                   <div className="filter-field">
                     <label htmlFor="admin-user-address">Filter by Address</label>
                     <input
@@ -773,22 +710,17 @@ export function AdminDashboardPage() {
                       type="search"
                       className="filter-input"
                       value={userFilters.address}
-                      onChange={(e) =>
-                        setUserFilters((p) => ({ ...p, address: e.target.value }))
-                      }
+                      onChange={(e) => setUserFilters((p) => ({ ...p, address: e.target.value }))}
                       placeholder="User address..."
                     />
                   </div>
-
                   <div className="filter-field">
                     <label htmlFor="admin-user-role">Filter by Role</label>
                     <select
                       id="admin-user-role"
                       className="filter-input"
                       value={userFilters.role}
-                      onChange={(e) =>
-                        setUserFilters((p) => ({ ...p, role: e.target.value }))
-                      }
+                      onChange={(e) => setUserFilters((p) => ({ ...p, role: e.target.value }))}
                     >
                       <option value="">All Roles</option>
                       <option value="user">Normal User</option>
@@ -796,7 +728,6 @@ export function AdminDashboardPage() {
                       <option value="store_owner">Store Owner</option>
                     </select>
                   </div>
-
                   <div className="filter-actions">
                     <button
                       type="button"
@@ -825,23 +756,14 @@ export function AdminDashboardPage() {
         </section>
       </main>
 
-      <AddUserModal
-        open={addUserOpen}
-        onClose={() => setAddUserOpen(false)}
-        onCreated={refreshAll}
-      />
-
+      <AddUserModal open={addUserOpen} onClose={() => setAddUserOpen(false)} onCreated={refreshAll} />
       <AddStoreModal
         open={addStoreOpen}
         onClose={() => setAddStoreOpen(false)}
         onCreated={refreshAll}
         storeOwners={storeOwners}
       />
-
-      <UserDetailsModal
-        userId={selectedUserId}
-        onClose={() => setSelectedUserId(null)}
-      />
+      <UserDetailsModal userId={selectedUserId} onClose={() => setSelectedUserId(null)} />
     </div>
   );
 }

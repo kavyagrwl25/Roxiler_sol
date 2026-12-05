@@ -9,66 +9,61 @@ const { Pool } = pg;
 let pool = null;
 let pglite = null;
 
-function isUsingExternalPostgres() {
-  return Boolean(env.databaseUrl) && env.databaseUrl !== 'memory://' && !env.databaseUrl.startsWith('pglite://');
-}
+const usesPostgresPool =
+  Boolean(env.databaseUrl) &&
+  env.databaseUrl !== 'memory://' &&
+  !env.databaseUrl.startsWith('pglite://');
 
-export async function getDbClient() {
-  if (isUsingExternalPostgres()) {
-    if (!pool) {
-      pool = new Pool({ connectionString: env.databaseUrl });
-    }
-    return { kind: 'pg', client: pool };
+async function getDb() {
+  if (usesPostgresPool) {
+    if (!pool) pool = new Pool({ connectionString: env.databaseUrl });
+    return { type: 'pg', db: pool };
   }
 
   if (!pglite) {
     if (env.databaseUrl === 'memory://') {
       pglite = new PGlite('memory://');
     } else {
-      const targetDir = env.databaseUrl.startsWith('pglite://')
-        ? env.databaseUrl.replace('pglite://', '')
-        : env.dbDataDir;
-      await fs.mkdir(path.dirname(targetDir), { recursive: true });
-      pglite = new PGlite(targetDir);
+      await fs.mkdir(path.dirname(env.dbDataDir), { recursive: true });
+      pglite = new PGlite(env.dbDataDir);
     }
     await pglite.waitReady;
   }
 
-  return { kind: 'pglite', client: pglite };
+  return { type: 'pglite', db: pglite };
 }
 
 export async function query(text, params = []) {
-  const { client } = await getDbClient();
-  return client.query(text, params);
+  const { db } = await getDb();
+  return db.query(text, params);
 }
 
 export async function execSqlFile(sqlText) {
-  const { kind, client } = await getDbClient();
-  if (kind === 'pglite') {
-    await client.exec(sqlText);
+  const { type, db } = await getDb();
+  if (type === 'pglite') {
+    await db.exec(sqlText);
   } else {
-    await client.query(sqlText);
+    await db.query(sqlText);
   }
 }
 
 export async function withTransaction(callback) {
-  const { kind, client } = await getDbClient();
-
-  if (kind === 'pglite') {
-    return client.transaction((tx) => callback((text, params = []) => tx.query(text, params)));
+  const { type, db } = await getDb();
+  if (type === 'pglite') {
+    return db.transaction((tx) => callback((text, params = []) => tx.query(text, params)));
   }
 
-  const conn = await client.connect();
+  const client = await db.connect();
   try {
-    await conn.query('BEGIN');
-    const result = await callback((text, params = []) => conn.query(text, params));
-    await conn.query('COMMIT');
+    await client.query('BEGIN');
+    const result = await callback((text, params = []) => client.query(text, params));
+    await client.query('COMMIT');
     return result;
   } catch (err) {
-    await conn.query('ROLLBACK');
+    await client.query('ROLLBACK');
     throw err;
   } finally {
-    conn.release();
+    client.release();
   }
 }
 

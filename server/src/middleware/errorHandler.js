@@ -3,15 +3,12 @@ export function notFoundHandler(req, res) {
 }
 
 export function errorHandler(err, req, res, _next) {
-  // Handle PostgreSQL unique-constraint violations cleanly
   if (err?.code === '23505') {
     return res.status(409).json({ message: 'An account or store with this email already exists.' });
   }
-
   if (err?.code === '23503') {
     return res.status(400).json({ message: 'Referenced user or store could not be found.' });
   }
-
   if (err?.code === '23514') {
     return res.status(400).json({ message: 'Submitted data failed database validation rules.' });
   }
